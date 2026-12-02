@@ -3,7 +3,7 @@
 // comes from Frog Hub's own assistant (a separate Claude Code session) via /api/ask.
 
 import { startMic } from './mic.js'
-import { forSpeaking } from './speech.js'
+import { forSpeaking, sayable } from './speech.js'
 
 export const voice = $state({
   status: 'off', // off | waiting | listening | thinking | speaking | error
@@ -377,7 +377,7 @@ function speak(text) {
   return new Promise((resolve) => {
     let url = null
     const tts = ha.subscribe(
-      { type: 'assist_pipeline/run', start_stage: 'tts', end_stage: 'tts', pipeline: pipelineId(), input: { text } },
+      { type: 'assist_pipeline/run', start_stage: 'tts', end_stage: 'tts', pipeline: pipelineId(), input: { text: sayable(text) } },
       (event) => {
         if (event.type === 'tts-end' && event.data.tts_output) url = event.data.tts_output.url
         if (event.type === 'run-end' || event.type === 'error') {

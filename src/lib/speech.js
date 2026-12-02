@@ -25,3 +25,13 @@ export function forSpeaking(text, question = '') {
     card: { emoji: '📝', ...(question ? { title: question.length > 60 ? question.slice(0, 59) + '…' : question } : {}), text, seconds: 300 },
   }
 }
+
+// Words Piper says wrongly, and how to spell them so it says them right. Whole words only, any case.
+const SAY_AS = [
+  [/\blmao\b/gi, 'ler mayo'],
+]
+
+/** `text` respelled for the text-to-speech voice (only what's said: the screen still shows the original). */
+export function sayable(text) {
+  return SAY_AS.reduce((t, [word, said]) => t.replace(word, said), text)
+}

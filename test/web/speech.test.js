@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { forSpeaking, gist, TOO_LONG } from '../../src/lib/speech.js'
+import { forSpeaking, gist, sayable, TOO_LONG } from '../../src/lib/speech.js'
 
 const long = 'Volcanoes form where magma reaches the surface. Most sit where tectonic plates meet. ' +
   'Some, like Hawaii, sit over hot spots in the middle of a plate. ' + 'The magma builds up in a chamber until the pressure is too much. '.repeat(5)
@@ -25,5 +25,16 @@ describe('what is said of a reply', () => {
     const said = gist(rambling)
     expect(said.length).toBeLessThanOrEqual(201)
     expect(said).toEndWith('then…')
+  })
+})
+
+describe('sayable', () => {
+  test('says lmao as "ler mayo", in any case, whole words only', () => {
+    expect(sayable('that was so funny lmao')).toBe('that was so funny ler mayo')
+    expect(sayable('LMAO!')).toBe('ler mayo!')
+    expect(sayable('lmaooo')).toBe('lmaooo')
+  })
+  test('leaves everything else alone', () => {
+    expect(sayable('Hello there.')).toBe('Hello there.')
   })
 })
