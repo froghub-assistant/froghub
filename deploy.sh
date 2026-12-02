@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 git pull
 root=$(bun -e 'const f = Bun.file(`${process.env.HOME}/.config/froghub/instance.json`); console.log((await f.exists() && (await f.json()).webRoot) || "/var/www/froghub")')
-bun run build
+bun --bun run build # Bun runs vite itself, so an old system Node (Alma 9 has 16) does not matter
 if [ -w "$root" ]; then rsync -a --delete dist/ "$root/"; else sudo rsync -a --delete dist/ "$root/"; fi
 # Whichever brain this house runs (only one of the units exists, so a failed restart mustn't stop the script)
 for unit in froghub-agent froghub-standalone; do
