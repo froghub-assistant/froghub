@@ -236,8 +236,7 @@
   <h3>Pronunciations</h3>
   <p class="small muted">
     Words this voice says wrongly, and how to spell them so it says them right (whole words, any capitals). Only for what it says: the
-    screen still shows the real word.{#if SAY_AS.length}
-      Every personality already says {#each SAY_AS as [w, s], i (w)}"{w}" as "{s}"{i < SAY_AS.length - 1 ? ', ' : ''}{/each}; a word here
+    screen still shows the real word.{#if SAY_AS.length}{' '}Every personality already says {#each SAY_AS as [w, s], i (w)}"{w}" as "{s}"{i < SAY_AS.length - 1 ? ', ' : ''}{/each}; a word here
       wins over those.{/if}
   </p>
   {#each draft.pronunciations as row, i (i)}
