@@ -26,12 +26,33 @@ export function forSpeaking(text, question = '') {
   }
 }
 
-// Words Piper says wrongly, and how to spell them so it says them right. Whole words only, any case.
-const SAY_AS = [
-  [/\blmao\b/gi, 'ler mayo'],
+// Words Piper says wrongly, and how to spell them so it says them right. Whole words only, any case. A personality can
+// have its own as well (the admin page's voice editor), which win over these.
+export const SAY_AS = [
+  ['lmao', 'ler mayo'],
 ]
 
-/** `text` respelled for the text-to-speech voice (only what's said: the screen still shows the original). */
-export function sayable(text) {
-  return SAY_AS.reduce((t, [word, said]) => t.replace(word, said), text)
+const WORD = 'A-Za-z0-9_\\u00C0-\\u024F' // what counts as part of a word (Chrome 59 has no \p{L} or lookbehind)
+const key = (word) => word.trim().replace(/\s+/g, ' ').toLowerCase()
+const pattern = (word) => key(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')
+
+/** The respellings for a personality's own list (`[{ word, say }]`) and the ones above, as one replacer. */
+export function respeller(own) {
+  const said = new Map()
+  for (const entry of [...(Array.isArray(own) ? own : []), ...SAY_AS]) {
+    const [word, say] = Array.isArray(entry) ? entry : [entry && entry.word, entry && entry.say]
+    if (typeof word !== 'string' || typeof say !== 'string' || !key(word) || said.has(key(word))) continue
+    said.set(key(word), say)
+  }
+  if (!said.size) return (text) => text
+  // Longest first, so "ice cream" wins over "ice"; one pass, so a respelling is never respelled again
+  const words = [...said.keys()].sort((a, b) => b.length - a.length)
+  const re = new RegExp(`(^|[^${WORD}])(${words.map(pattern).join('|')})(?![${WORD}])`, 'gi')
+  return (text) => text.replace(re, (_, before, word) => before + said.get(key(word)))
+}
+
+/** `text` respelled for the text-to-speech voice (only what's said: the screen still shows the original), with a
+ * personality's own respellings (`[{ word, say }]`) if it has any. */
+export function sayable(text, own) {
+  return respeller(own)(text)
 }
