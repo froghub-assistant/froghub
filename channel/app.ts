@@ -105,7 +105,7 @@ async function handleRemember(req: Request, ask: Ask): Promise<Response> {
 }
 
 // POST /local/announce (see announce.ts). Only the server can reach it: Caddy just proxies /api/*.
-async function handleAnnounce(req: Request, ask: Ask): Promise<Response> {
+async function handleAnnounce(req: Request, ask: Ask, admin = false): Promise<Response> {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return json({ error: 'invalid JSON' }, 400)
   const area = clean(body.area, 60) || undefined
@@ -134,7 +134,9 @@ async function handleAnnounce(req: Request, ask: Ask): Promise<Response> {
     } catch (err) {
       return json({ error: (err as Error).message }, 400)
     }
-    return json({ ok: true, id: announce({ text: say, display, area, to, at_night }) })
+    // `admin` marks exact words sent from the admin page (behind the PIN), so a listener such as a virtual display
+    // can tell a grown-up's message from one anyone at a display could send.
+    return json({ ok: true, id: announce({ text: say, display, area, to, at_night, ...(admin ? { admin: true as const } : {}) }) })
   }
   if (!prompt) return json({ error: 'give "say" (the exact words) or "prompt" (what the assistant should tell the room)' }, 400)
   const answer = await announceFromPrompt(ask, prompt, 'announcement', 'a grown-up at home', { personality: body.personality, area, to, at_night })
@@ -191,7 +193,7 @@ export function routes(unlogged: Ask, ping: () => Record<string, unknown> = () =
     }
     // The admin page can announce like the server can (say or prompt, to, at_night), behind the PIN
     if (req.method === 'POST' && pathname === '/api/admin/announce') {
-      return adminValid(req.headers.get('x-admin-token')) ? handleAnnounce(req, ask) : json({ error: 'admin mode needed' }, 403)
+      return adminValid(req.headers.get('x-admin-token')) ? handleAnnounce(req, ask, true) : json({ error: 'admin mode needed' }, 403)
     }
     return new Response('not found', { status: 404 })
   }

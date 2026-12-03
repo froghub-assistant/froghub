@@ -35,6 +35,7 @@ export type Announcement = {
   audio?: { url?: string; title?: string; hls?: true; stop?: true } // play_audio, play_radio and stop_audio (audio.ts, radio.ts)
   goodnight?: Goodnight // the goodnight routine (goodnight.ts)
   at_night: boolean
+  admin?: true // exact words a grown-up sent from the admin page (behind the PIN); set by the server, never by a display
   at: number
 }
 export type Screen = { id: string; name: string; area: string; seen: number }

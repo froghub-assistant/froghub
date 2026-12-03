@@ -93,6 +93,15 @@ describe('announcements', () => {
     expect((await post('/api/admin/announce', { say: 'Hi' })).status).toBe(403)
     expect((await post('/api/admin/announce', { say: 'Hi' }, await asAdmin())).status).toBe(200)
   })
+
+  test("only the admin page's exact words are marked admin", async () => {
+    await read(post('/api/admin/announce', { say: 'From the admin page' }, await asAdmin()))
+    expect((await poll('hall1', 'Hall')).items.at(-1)).toMatchObject({ text: 'From the admin page', admin: true })
+    await read(post('/local/announce', { say: 'From the server' }))
+    expect((await poll('hall1', 'Hall')).items.at(-1).admin).toBeUndefined()
+    await read(post('/api/announce', { text: 'From a display', admin: true }))
+    expect((await poll('hall1', 'Hall')).items.at(-1).admin).toBeUndefined()
+  })
 })
 
 describe('scheduled jobs', () => {
