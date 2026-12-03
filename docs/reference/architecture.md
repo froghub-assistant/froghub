@@ -49,5 +49,5 @@ sequenceDiagram
   S-->>D: the reply
   D->>HA: room actions (only this room's devices)
   D->>HA: pipeline run (tts) in the personality's Piper voice
-  HA-->>D: audio, played at the personality's pitch
+  HA-->>D: audio, played with the personality's pitch and speed
 ```

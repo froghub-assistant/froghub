@@ -5,6 +5,7 @@
   import { api } from './api.svelte.js'
   import { refreshCustoms } from '../lib/customs.svelte.js'
   import Face from '../lib/Face.svelte'
+  import VoiceEditor from './VoiceEditor.svelte'
   import { LoaderCircle, Palette, Pencil, RotateCcw, Save, Sparkles, Trash, WandSparkles } from '@lucide/svelte'
 
   const MOODS = [
@@ -27,6 +28,7 @@
   let description = $state('')
   let feedback = $state('')
   let draft = $state(null) // what's being made or edited (an id when editing a saved one)
+  let savedDraft = $state(null) // the saved version of the one being edited, for "Back to the saved voice"
   let working = $state(false)
   let mood = $state('waiting')
   let feeling = $state('happy')
@@ -67,7 +69,11 @@
           if (r.status === 'working') return (poll = setTimeout(check, 3000))
           working = false
           if (r.status === 'failed') return (error = r.error)
-          draft = { ...r.draft, id: refine ? draft.id : undefined }
+          // Claude doesn't choose these, so changing it keeps them (and the speaker, if the voice stayed the same)
+          const kept = refine
+            ? { volume: draft.volume, pronunciations: draft.pronunciations, speaker: r.draft.voice === draft.voice ? draft.speaker : '' }
+            : {}
+          draft = withVoice({ ...r.draft, ...kept, id: refine ? draft.id : undefined })
           feedback = ''
           mood = 'waiting'
           feeling = 'happy'
@@ -90,6 +96,7 @@
       const r = await api('/api/admin/personalities', { personality: $state.snapshot(draft) })
       note = `Saved ${r.personality.name}. ${r.voice} Pick it in Settings on a display (or publish it from admin mode).`
       draft = null
+      savedDraft = null
       description = ''
       await load()
       refreshCustoms()
@@ -114,7 +121,8 @@
   }
 
   function edit(p) {
-    draft = { ...p }
+    draft = withVoice(p)
+    savedDraft = withVoice(p)
     description = p.description
     feedback = ''
     note = ''
@@ -123,6 +131,16 @@
   }
 
   const voiceName = (id) => (voices.find((v) => v.id === id) || {}).name || id
+
+  /** The voice settings filled in: personalities saved before the voice editor have no speed (they went as fast as
+   * their pitch), volume, speaker or pronunciations. */
+  const withVoice = (p) => ({
+    ...p,
+    speed: p.speed || p.pitch || 1,
+    volume: p.volume || 1,
+    speaker: p.speaker || '',
+    pronunciations: Array.isArray(p.pronunciations) ? p.pronunciations.map((r) => ({ ...r })) : [],
+  })
 </script>
 
 {#if saved.length}
@@ -183,20 +201,16 @@
       <label>While listening <input maxlength="60" bind:value={draft.listening} /></label>
       <label>While thinking <input maxlength="60" bind:value={draft.thinking} /></label>
       <label>When something goes wrong <input maxlength="60" bind:value={draft.error} /></label>
-      <label>
-        Voice
-        <select bind:value={draft.voice}>
-          {#if !voices.some((v) => v.id === draft.voice)}<option value={draft.voice}>{draft.voice}</option>{/if}
-          {#each voices as v (v.id)}<option value={v.id}>{v.name} ({v.language.replace('_', '-')})</option>{/each}
-        </select>
-      </label>
-      <label>Pitch {draft.pitch} <input type="range" min="0.7" max="1.3" step="0.01" bind:value={draft.pitch} /></label>
       <label class="wide">
         How it talks (what the assistant is told)
         <textarea rows="5" maxlength="1200" bind:value={draft.prompt}></textarea>
       </label>
     </div>
     <p class="muted small">The rules for looking after the children always come first, whatever this says.</p>
+
+    {#key draft.id}
+      <VoiceEditor bind:draft {voices} saved={draft.id && savedDraft && savedDraft.id === draft.id ? savedDraft : null} />
+    {/key}
 
     <label>
       Want something different?
@@ -207,7 +221,7 @@
         {#if working}<LoaderCircle size={16} class="spin" /> Changing it…{:else}<RotateCcw size={16} /> Change it{/if}
       </button>
       <button class="primary" disabled={working || !draft.name.trim()} onclick={save}><Save size={16} /> Save</button>
-      <button class="ghost" disabled={working} onclick={() => ((draft = null), (feedback = ''))}>Start again</button>
+      <button class="ghost" disabled={working} onclick={() => ((draft = null), (savedDraft = null), (feedback = ''))}>Start again</button>
     </div>
   {/if}
   {#if note}<p class="ok">{note}</p>{/if}

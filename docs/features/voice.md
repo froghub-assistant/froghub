@@ -19,7 +19,7 @@ and Claude writes everything a personality needs:
 - how it talks, for the assistant;
 - the display's colours, and its words on screen (the greeting, and what it says while listening, thinking or when
   something goes wrong);
-- a Piper voice and a pitch;
+- a Piper voice, a pitch and a speed;
 - an animated SVG face, with every mood the built-in faces have: waiting (blinking), listening, thinking, speaking
   and confused, plus happy, sad and tired.
 
@@ -28,6 +28,24 @@ rounder, and the voice less shouty") and Claude redraws it. **Save** adds it for
 the shared settings, within a minute) and makes its Home Assistant pipeline, `Frog Hub · <Name>`, copied from Frog's
 with the new voice. That needs the shared Home Assistant token to belong to an HA admin; without it, the personality
 still works with the usual voice.
+
+### The voice editor
+
+Below the preview, the voice editor changes how a custom personality sounds (the built-in ones stay as they are):
+
+- **Voice:** every voice the Piper server has, in every language, filtered by language or accent and quality, or
+  found by name. Voices with several speakers (such as `en_GB-vctk-medium`) get a speaker picker. A voice nobody has
+  used yet is downloaded by the Piper server the first time it speaks, so that first time is slower.
+- **Pitch, speed and volume**, separately. Home Assistant only passes Piper a voice and a speaker, so speed can't be
+  asked of Piper itself: the display stretches the reply without changing its pitch (WSOLA), then plays it at the
+  pitch. Volume goes with each display's own; past 100% the loudest parts are rounded off instead of crackling.
+  Personalities saved before there was a speed go as fast as their pitch, as they always did.
+- **Pronunciations:** "say X as Y" for words the voice gets wrong, whole words in any case, on top of the ones every
+  personality has. Only what's said changes: the screen still shows the real word.
+- **Hear it** plays editable sample text with all of that, on the device you're editing on, before you save.
+
+A pipeline has a voice but no speaker, so a personality with a speaker of its own is spoken through Home Assistant's
+TTS media source (with the voice and speaker as options) instead of its pipeline's text-to-speech.
 
 Claude is reached through `claude -p` on your subscription (with no tools, MCP servers, hooks or saved session) when
 Claude Code is installed, and the Anthropic API with `ANTHROPIC_API_KEY` otherwise. Making one takes a minute or two.
@@ -50,8 +68,8 @@ Safety, since it's for children's displays:
 2. **The answer.** The display asks the assistant (`POST /api/ask`) with the text, the personality, who it's for and
    the room's devices. The reply is text, and maybe [room actions](/features/devices-music), a card for the screen or
    a follow-up question (then it keeps listening).
-3. **Speech.** A second pipeline run (`tts` only) speaks it with the personality's Piper voice, played back at the
-   personality's pitch.
+3. **Speech.** A second pipeline run (`tts` only) speaks it with the personality's Piper voice, played back with the
+   personality's pitch, speed and volume.
 
 Quick room commands ("lights off", "next song", "volume 30") are handled on the display itself in a few milliseconds,
 without asking the assistant.

@@ -56,3 +56,18 @@ export function ago(ms) {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`
   return new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
+
+/** Audio from the server (POST with JSON), with the admin token, as an ArrayBuffer. Throws like api(). */
+export async function apiAudio(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'X-Admin-Token': session.token || '', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (r.status === 403) {
+    signOut()
+    throw new Error('Admin mode ended, enter the PIN again')
+  }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `The server said ${r.status}`)
+  return r.arrayBuffer()
+}
