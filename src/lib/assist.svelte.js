@@ -4,6 +4,7 @@
 
 import { startMic } from './mic.js'
 import { forSpeaking, sayable } from './speech.js'
+import { prepare, voiceSettings } from './voicefx.js'
 
 export const voice = $state({
   status: 'off', // off | waiting | listening | thinking | speaking | error
@@ -29,6 +30,7 @@ let mic = null
 let muted = false
 let volume = 1 // 0..1, for replies
 let gain = null // the reply playing now, to change its volume mid-sentence
+let gainScale = 1 // the personality's own volume, as far as a GainNode does it (louder is done to the audio itself)
 let handlerId = null // stt_binary_handler_id of the current run; audio is only sent while set
 let run = null
 let stopped = true
@@ -144,7 +146,7 @@ export async function setMicMuted(on) {
 /** Volume for replies and announcements, 0 to 100. */
 export function setVolume(percent) {
   volume = Math.max(0, Math.min(100, Number(percent) || 0)) / 100
-  if (gain) gain.gain.value = volume
+  if (gain) gain.gain.value = volume * gainScale
 }
 
 // Tapping the face: start listening without the wake word, stop listening (finish the sentence now),
@@ -368,16 +370,25 @@ async function respond(text) {
   if (!stopped) again('wake_word')
 }
 
-// Text-to-speech through the personality's pipeline (its Piper voice), played with its pitch.
+// Text-to-speech through the personality's pipeline (its Piper voice), played with its pitch, speed and volume, and
+// respelled with its own pronunciations as well as the usual ones.
 function speak(text) {
   if (!ha) {
     voice.status = 'waiting' // text only: the answer is just shown
     return Promise.resolve()
   }
+  const p = options.personality
+  const said = sayable(text, p.pronunciations)
+  // A pipeline has a voice but no speaker: for one of a voice's other speakers, HA's TTS media source instead
+  if (p.speaker && p.voice) return speakAs(said, p).catch(() => speakThroughPipeline(said))
+  return speakThroughPipeline(said)
+}
+
+function speakThroughPipeline(said) {
   return new Promise((resolve) => {
     let url = null
     const tts = ha.subscribe(
-      { type: 'assist_pipeline/run', start_stage: 'tts', end_stage: 'tts', pipeline: pipelineId(), input: { text: sayable(text) } },
+      { type: 'assist_pipeline/run', start_stage: 'tts', end_stage: 'tts', pipeline: pipelineId(), input: { text: said } },
       (event) => {
         if (event.type === 'tts-end' && event.data.tts_output) url = event.data.tts_output.url
         if (event.type === 'run-end' || event.type === 'error') {
@@ -391,19 +402,34 @@ function speak(text) {
   })
 }
 
-// TTS audio comes through Caddy at /tts/ (same origin), so it can be decoded and pitch-shifted.
+/** The personality's voice and speaker through the pipeline's TTS engine (rejects if that can't be done, before playing). */
+async function speakAs(said, p) {
+  const id = pipelineId()
+  const pipeline = pipelines.find((x) => x.id === id) || pipelines[0]
+  if (!pipeline || !pipeline.tts_engine) throw new Error('no TTS engine')
+  const language = (/^([a-z]{2}_[A-Z]{2})-/.exec(p.voice) || [])[1] || pipeline.tts_language
+  const media = `media-source://tts/${pipeline.tts_engine}?message=${encodeURIComponent(said)}&language=${encodeURIComponent(language)}` +
+    `&tts_options=${encodeURIComponent(JSON.stringify({ voice: p.voice, speaker: p.speaker }))}`
+  const r = await ha.call({ type: 'media_source/resolve_media', media_content_id: media })
+  if (!r || !r.url) throw new Error('no speech')
+  await play(r.url)
+}
+
+// TTS audio comes through Caddy at /tts/ (same origin), so it can be decoded, stretched and pitch-shifted.
 async function play(url) {
   voice.status = 'speaking'
   try {
     const path = url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/api\/tts_proxy\//, '/tts/')
     const data = await (await fetch(path)).arrayBuffer()
-    const buffer = await new Promise((ok, bad) => ctx.decodeAudioData(data, ok, bad))
+    const decoded = await new Promise((ok, bad) => ctx.decodeAudioData(data, ok, bad))
+    const { buffer, rate, gain: scale } = prepare(ctx, decoded, voiceSettings(options.personality))
     await new Promise((done) => {
       const source = ctx.createBufferSource()
       source.buffer = buffer
-      source.playbackRate.value = options.personality.pitch || 1
+      source.playbackRate.value = rate
+      gainScale = scale
       gain = ctx.createGain()
-      gain.gain.value = volume
+      gain.gain.value = volume * gainScale
       source.connect(gain)
       gain.connect(ctx.destination)
       source.onended = done

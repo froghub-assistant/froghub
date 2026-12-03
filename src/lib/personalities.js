@@ -6,7 +6,7 @@ export const personalities = {
   frog: {
     name: 'Frog',
     pipeline: 'Frog Hub · Frog', // HA pipeline: wake word, speech-to-text and its Piper voice
-    pitch: 0.9, // playback rate for the spoken reply (raises or lowers the voice)
+    pitch: 0.9, // playback rate for the spoken reply (raises or lowers the voice, and its speed with it)
     face: 'frog',
     colours: { bg: '#0d2416', bg2: '#16391f', fg: '#eaffea', muted: '#9fc7a5', accent: '#5bd16b', faceFill: '#5bd16b', faceInk: '#0d2416' },
     greeting: (name) => `Ribbit! Hi ${name} 🐸`,
@@ -62,6 +62,11 @@ export function setCustom(list) {
       name: c.name,
       pipeline: c.pipeline || `Frog Hub · ${c.name}`,
       pitch: c.pitch || 1,
+      ...(c.speed ? { speed: c.speed } : {}), // without one, it goes as fast as its pitch (voicefx.js)
+      volume: c.volume || 1,
+      voice: typeof c.voice === 'string' ? c.voice : '',
+      speaker: typeof c.speaker === 'string' ? c.speaker : '',
+      pronunciations: Array.isArray(c.pronunciations) ? c.pronunciations : [],
       face: 'custom',
       svg: c.svg,
       custom: true,
