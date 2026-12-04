@@ -652,7 +652,7 @@
     event.preventDefault()
     if (!message.trim()) return
     messageNote = 'Sending…'
-    const error = await sendMessage(me, message.trim(), messageTo)
+    const error = await sendMessage(me, message.trim(), messageTo, adminToken)
     if (error) {
       messageNote = error
       return

@@ -11,7 +11,8 @@
  *       or { goodnight: true, sound?, minutes? }: the goodnight routine (goodnight.ts)
  *       optional: to (a display's name), area (only displays set to that room), at_night (speak during night hours
  *       too; otherwise it's only shown), personality (for a prompt; default the shared one)
- *   - Someone at a display, with the 📢 button: POST /api/announce { text, to?, device, name }
+ *   - Someone at a display, with the 📢 button: POST /api/announce { text, to?, device, name }; from a display in admin
+ *     mode it carries X-Admin-Token, and a valid one marks the message `admin`
  *   - The assistant, with the send_message tool (when someone asks it to tell another room something)
  * The sending display never shows its own message.
  *
@@ -19,7 +20,7 @@
  * the server knows which displays are on (GET /api/displays) and keeps its registry of them (registry.ts); anything a
  * grown-up queued for that display (wipe, welcome, new settings) comes back as `command`.
  */
-import { clean, json } from './common.ts'
+import { adminValid, clean, json } from './common.ts'
 import { checkIn } from './registry.ts'
 import type { Display } from './display.ts'
 import type { Goodnight } from './goodnight.ts'
@@ -35,7 +36,8 @@ export type Announcement = {
   audio?: { url?: string; title?: string; hls?: true; stop?: true } // play_audio, play_radio and stop_audio (audio.ts, radio.ts)
   goodnight?: Goodnight // the goodnight routine (goodnight.ts)
   at_night: boolean
-  admin?: true // exact words a grown-up sent from the admin page (behind the PIN); set by the server, never by a display
+  admin?: true // exact words a grown-up sent behind the PIN: from the admin page, or the 📢 button of a display in admin mode.
+  // Set by the server after checking the admin token, never because a display says so
   at: number
 }
 export type Screen = { id: string; name: string; area: string; seen: number }
@@ -68,9 +70,12 @@ export function findDisplay(wanted: string, except = ''): Screen | undefined {
 }
 
 /** A message from one display (or the assistant on its behalf) to the others, with a 📢 card saying where from. */
-export function message(text: string, from: Screen | undefined, to: Screen | undefined, spoken = text): number {
-  const where = from ? `From ${from.name}` : 'Message'
-  return announce({ text: spoken, display: { emoji: '📢', title: where, text, seconds: 60 }, from: from?.id, to: to?.id, at_night: false })
+export function message(text: string, from: Screen | undefined, to: Screen | undefined, spoken = text, admin = false): number {
+  const where = (from ? `From ${from.name}` : 'Message') + (admin ? ' (admin mode)' : '')
+  return announce({
+    text: spoken, display: { emoji: admin ? '🔓' : '📢', title: where, text, seconds: 60 }, from: from?.id, to: to?.id, at_night: false,
+    ...(admin ? { admin: true as const } : {}),
+  })
 }
 
 export function screenFor(id: unknown): Screen | undefined {
@@ -114,7 +119,8 @@ export async function handleAnnouncements(req: Request, pathname: string): Promi
     const to = body.to ? findDisplay(String(body.to), from?.id) : undefined
     if (body.to && !to) return json({ error: "that display isn't on" }, 404)
     lastButton = Date.now()
-    message(text, from, to, from ? `Message from ${from.name}. ${text}` : text)
+    const admin = adminValid(req.headers.get('x-admin-token')) // a display in admin mode: the PIN was typed there
+    message(text, from, to, from ? `Message from ${from.name}. ${text}` : text, admin)
     return json({ ok: true, to: to?.name ?? 'everyone' })
   }
   return new Response('not found', { status: 404 })

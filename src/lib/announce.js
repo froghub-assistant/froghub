@@ -42,12 +42,13 @@ export async function otherDisplays(myId) {
   }
 }
 
-/** Sends a message from this display (the megaphone button); to = a display id, or '' for all of them. Returns an error or ''. */
-export async function sendMessage(me, text, to) {
+/** Sends a message from this display (the megaphone button); to = a display id, or '' for all of them. Returns an error or ''.
+ * In admin mode, adminToken goes along, so the server can mark the message as a grown-up's (it checks the token itself). */
+export async function sendMessage(me, text, to, adminToken = null) {
   try {
     const r = await (await fetch('/api/announce', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(adminToken ? { 'X-Admin-Token': adminToken } : {}) },
       body: JSON.stringify({ text, to: to || undefined, device: me.id, name: me.name }),
     })).json()
     return r.error || ''

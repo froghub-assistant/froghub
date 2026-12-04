@@ -102,6 +102,16 @@ describe('announcements', () => {
     await read(post('/api/announce', { text: 'From a display', admin: true }))
     expect((await poll('hall1', 'Hall')).items.at(-1).admin).toBeUndefined()
   })
+
+  test("a display in admin mode sends messages marked admin; a wrong token doesn't", async () => {
+    await new Promise(r => setTimeout(r, 3100)) // the 📢 button's gap
+    await read(post('/api/announce', { text: 'Unlocked' }, await asAdmin()))
+    expect((await poll('hall1', 'Hall')).items.at(-1)).toMatchObject({ text: 'Unlocked', admin: true })
+    await new Promise(r => setTimeout(r, 3100))
+    await read(post('/api/announce', { text: 'Forged' }, { 'X-Admin-Token': 'not-a-real-token' }))
+    expect((await poll('hall1', 'Hall')).items.at(-1)).toMatchObject({ text: 'Forged' })
+    expect((await poll('hall1', 'Hall')).items.at(-1).admin).toBeUndefined()
+  }, 10000)
 })
 
 describe('scheduled jobs', () => {
