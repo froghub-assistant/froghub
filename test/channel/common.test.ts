@@ -32,6 +32,15 @@ describe('cleanActions', () => {
     const [a] = cleanActions([{ entity_id: 'media_player.echo', service: 'play_music', value: 30, query: 'x'.repeat(150), extra: 'no' }])
     expect(a).toEqual({ entity_id: 'media_player.echo', service: 'play_music', value: 30, query: 'x'.repeat(100) })
   })
+
+  test('passes on a known media_type (e.g. playlist) and drops unknown ones', () => {
+    const [ok, bad] = cleanActions([
+      { entity_id: 'media_player.kitchen', service: 'play_music', query: 'Chill', media_type: 'playlist' },
+      { entity_id: 'media_player.kitchen', service: 'play_music', query: 'Chill', media_type: 'podcast' },
+    ])
+    expect(ok).toEqual({ entity_id: 'media_player.kitchen', service: 'play_music', query: 'Chill', media_type: 'playlist' })
+    expect(bad).toEqual({ entity_id: 'media_player.kitchen', service: 'play_music', query: 'Chill' })
+  })
   test('drops a value that is not a number', () => {
     expect(cleanActions([{ entity_id: 'light.lamp', service: 'brightness', value: '50' }])).toEqual([{ entity_id: 'light.lamp', service: 'brightness' }])
   })

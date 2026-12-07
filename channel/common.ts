@@ -10,7 +10,9 @@ import { join } from 'path'
 export const PERSONALITIES = new Set(['frog', 'verity', 'falsity', 'lovity'])
 export const SERVICES = new Set(['turn_on', 'turn_off', 'toggle', 'brightness', 'media_play_pause', 'media_next_track', 'volume', 'play_music'])
 
-export type Action = { entity_id: string; service: string; value?: number; query?: string }
+export type MediaType = 'track' | 'album' | 'artist' | 'playlist' | 'radio'
+export const MEDIA_TYPES: MediaType[] = ['track', 'album', 'artist', 'playlist', 'radio']
+export type Action = { entity_id: string; service: string; value?: number; query?: string; media_type?: MediaType }
 export type Reply = { text: string; continue_conversation: boolean; actions: Action[]; display?: unknown }
 
 const PIN_FILE = join(homedir(), '.config', 'froghub', 'pin')
@@ -39,6 +41,7 @@ export function cleanActions(actions: unknown): Action[] {
       service: a.service,
       ...(typeof a.value === 'number' ? { value: a.value } : {}),
       ...(typeof a.query === 'string' ? { query: a.query.slice(0, 100) } : {}),
+      ...(MEDIA_TYPES.includes(a.media_type as MediaType) ? { media_type: a.media_type } : {}),
     }))
 }
 

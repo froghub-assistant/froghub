@@ -27,7 +27,7 @@
 import { existsSync, readFileSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
-import { SERVICES, type Reply, clean, log } from './common.ts'
+import { SERVICES, type Reply, clean, log, MEDIA_TYPES } from './common.ts'
 import type { Display } from './display.ts'
 import type { Screen } from './announce.ts'
 import { policy } from './store.ts'
@@ -72,6 +72,7 @@ const REPLY_TOOL: Tool = {
             value: { type: 'number', description: '0-100, for brightness and volume' },
             query: { type: 'string', description: 'For play_music on a media player that "plays music by name": what to play, e.g. "Sandstorm by Darude"' },
           },
+            media_type: { type: 'string', enum: [...MEDIA_TYPES], description: "For play_music: what kind of thing query names, when it's clear. Use playlist when they ask for a playlist (\"play my Chill playlist\" is query \"Chill\", media_type playlist); album, artist, radio or track likewise. Leave it out when unsure." },
           required: ['entity_id', 'service'],
         },
       },

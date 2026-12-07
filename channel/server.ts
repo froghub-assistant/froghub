@@ -25,7 +25,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { spawnSync } from 'child_process'
 import { randomBytes } from 'crypto'
-import { SERVICES, type Reply, log } from './common.ts'
+import { SERVICES, type Reply, log, MEDIA_TYPES } from './common.ts'
 import type { Display } from './display.ts'
 import type { Screen } from './announce.ts'
 import { allowedActions, runTool, tools } from './tools.ts'
@@ -82,6 +82,7 @@ const replyTool = {
               type: 'string',
               description: 'For play_music on a media_player that "plays music by name": what to play, e.g. "Taylor Swift", "relaxing piano", "the Frozen soundtrack".',
             },
+            media_type: { type: 'string', enum: [...MEDIA_TYPES], description: "For play_music: what kind of thing query names, when it's clear. Use playlist when they ask for a playlist (\"play my Chill playlist\" is query \"Chill\", media_type playlist); album, artist, radio or track likewise. Leave it out when unsure." },
           },
           required: ['entity_id', 'service'],
         },

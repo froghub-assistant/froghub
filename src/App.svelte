@@ -309,7 +309,7 @@
       } else if (domain === 'media_player' && ['media_play_pause', 'media_next_track'].includes(a.service)) {
         ha.callService('media_player', a.service, { entity_id: a.entity_id })
       } else if (a.service === 'play_music' && domain === 'media_player' && a.query) {
-        playMusic(a.entity_id, a.query)
+        playMusic(a.entity_id, a.query, a.media_type)
       } else if (a.service === 'volume' && domain === 'media_player') {
         ha.callService('media_player', 'volume_set', { entity_id: a.entity_id, volume_level: value / 100 })
       }
@@ -365,17 +365,24 @@
 
   // Music by name. A Music Assistant player searches its providers (SoundCloud, Spotify, local files...) for the best
   // match. Echos play by voice command, so that works without Spotify Premium; the Echo is addressed by its device.
-  async function playMusic(entityId, query) {
+  // mediaType (optional, from the assistant): playlist, album, artist, radio or track, so "my Chill playlist" finds the
+  // playlist called Chill rather than a song with that name
+  async function playMusic(entityId, query, mediaType) {
     try {
       const platform = entityPlatform[entityId]
       if (platform === 'music_assistant') {
-        await ha.callService('music_assistant', 'play_media', { entity_id: entityId, media_id: query, enqueue: 'replace' })
+        await ha.callService('music_assistant', 'play_media', {
+          entity_id: entityId,
+          media_id: query,
+          ...(mediaType ? { media_type: mediaType } : {}),
+          enqueue: 'replace',
+        })
         return
       }
       if (platform && platform !== 'alexa_devices') throw new Error(`${entityId} can't play music by name`)
       const deviceId = entityDevice[entityId] || (await ha.call({ type: 'config/entity_registry/get', entity_id: entityId })).device_id
       if (!deviceId) throw new Error(`${entityId} has no device`)
-      await ha.callService('alexa_devices', 'send_text_command', { device_id: deviceId, text_command: `play ${query} on Spotify` })
+      await ha.callService('alexa_devices', 'send_text_command', { device_id: deviceId, text_command: `play ${query}${mediaType === 'playlist' ? ' playlist' : ''} on Spotify` })
     } catch (err) {
       voice.reply += ` (Couldn't start the music: ${err.message})`
     }
